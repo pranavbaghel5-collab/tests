@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt", "updatedAt"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "A travel plan/trip",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "destination": { "type": "string", "maxLength": 200 },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["planning", "upcoming", "completed", "cancelled"] },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "destination", "status", "createdAt", "updatedAt"]
+    },
+    "ItineraryItem": {
+      "title": "Itinerary Item",
+      "description": "An activity in a trip itinerary",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "time": { "type": "string", "maxLength": 50 },
+        "cost": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "createdAt", "updatedAt"]
+    },
+    "SavedDestination": {
+      "title": "Saved Destination",
+      "description": "A destination that a user has saved for future reference",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "Preference": {
+      "title": "User Preferences",
+      "description": "Settings and preferences for the user",
+      "type": "object",
+      "properties": {
+        "currency": { "type": "string", "maxLength": 10 },
+        "language": { "type": "string", "maxLength": 20 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile data"
+    },
+    "/users/{userId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "User's travel plans"
+    },
+    "/users/{userId}/trips/{tripId}/itineraries/{itineraryId}": {
+      "schema": { "$ref": "#/entities/ItineraryItem" },
+      "description": "Itinerary items for a specific trip"
+    },
+    "/users/{userId}/destinations/{destinationId}": {
+      "schema": { "$ref": "#/entities/SavedDestination" },
+      "description": "Destinations saved by the user"
+    },
+    "/users/{userId}/preferences/{preferenceId}": {
+      "schema": { "$ref": "#/entities/Preference" },
+      "description": "User preferences (e.g. main)"
+    }
+  }
+}

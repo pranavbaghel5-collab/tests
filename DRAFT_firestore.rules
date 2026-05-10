@@ -1,0 +1,242 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Phase 3: Primitive Definition ---
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && isVerified() && request.auth.uid == userId; }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { 
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidUserAuth(userId) {
+      return isOwner(userId);
+    }
+
+    // User Profile
+    function isValidUser(data) {
+      let requiredKeys = ['email', 'createdAt', 'updatedAt'];
+      let optionalKeys = ['displayName'];
+      let hasRequired = data.keys().hasAll(requiredKeys);
+      let isValidSize = data.keys().size() >= 3 && data.keys().size() <= 4;
+      
+      let emailValid = data.email is string && data.email.size() <= 200;
+      let createdValid = data.createdAt == request.time;
+      let updatedValid = data.updatedAt == request.time;
+      let displayNameValid = !('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100);
+
+      return hasRequired && isValidSize && emailValid && createdValid && updatedValid && displayNameValid;
+    }
+
+    function isValidUserUpdate(data, existingData) {
+      // Validate updated fields
+      let emailValid = !('email' in data) || (data.email is string && data.email.size() <= 200);
+      let updatedValid = data.updatedAt == request.time;
+      let displayNameValid = !('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100);
+      
+      return emailValid && updatedValid && displayNameValid;
+    }
+
+    // Trip
+    function isValidTrip(data, userId) {
+      let requiredKeys = ['userId', 'title', 'destination', 'status', 'createdAt', 'updatedAt'];
+      let optionalKeys = ['startDate', 'endDate', 'coverImage'];
+      let hasRequired = data.keys().hasAll(requiredKeys);
+      let isValidSize = data.keys().size() >= 6 && data.keys().size() <= 9;
+      
+      let userValid = data.userId == userId;
+      let titleValid = data.title is string && data.title.size() <= 100;
+      let destValid = data.destination is string && data.destination.size() <= 200;
+      let statusValid = data.status in ["planning", "upcoming", "completed", "cancelled"];
+      let createdValid = data.createdAt == request.time;
+      let updatedValid = data.updatedAt == request.time;
+      
+      let startValid = !('startDate' in data) || (data.startDate is string && data.startDate.size() <= 100);
+      let endValid = !('endDate' in data) || (data.endDate is string && data.endDate.size() <= 100);
+      let coverValid = !('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500);
+
+      return hasRequired && isValidSize && userValid && titleValid && destValid && statusValid && createdValid && updatedValid && startValid && endValid && coverValid;
+    }
+
+    function isValidTripUpdate(data, userId) {
+      let userValid = !('userId' in data) || data.userId == userId;
+      let titleValid = !('title' in data) || (data.title is string && data.title.size() <= 100);
+      let destValid = !('destination' in data) || (data.destination is string && data.destination.size() <= 200);
+      let statusValid = !('status' in data) || (data.status in ["planning", "upcoming", "completed", "cancelled"]);
+      let updatedValid = data.updatedAt == request.time;
+      
+      let startValid = !('startDate' in data) || (data.startDate is string && data.startDate.size() <= 100);
+      let endValid = !('endDate' in data) || (data.endDate is string && data.endDate.size() <= 100);
+      let coverValid = !('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500);
+
+      return userValid && titleValid && destValid && statusValid && updatedValid && startValid && endValid && coverValid;
+    }
+
+    // ItineraryItem
+    function isValidItineraryItem(data, userId) {
+      let requiredKeys = ['userId', 'title', 'createdAt', 'updatedAt'];
+      let hasRequired = data.keys().hasAll(requiredKeys);
+      let isValidSize = data.keys().size() >= 4 && data.keys().size() <= 7;
+      
+      let userValid = data.userId == userId;
+      let titleValid = data.title is string && data.title.size() <= 100;
+      let createdValid = data.createdAt == request.time;
+      let updatedValid = data.updatedAt == request.time;
+      
+      let descValid = !('description' in data) || (data.description is string && data.description.size() <= 500);
+      let timeValid = !('time' in data) || (data.time is string && data.time.size() <= 50);
+      let costValid = !('cost' in data) || (data.cost is number);
+
+      return hasRequired && isValidSize && userValid && titleValid && createdValid && updatedValid && descValid && timeValid && costValid;
+    }
+
+    function isValidItineraryUpdate(data, userId) {
+      let userValid = !('userId' in data) || data.userId == userId;
+      let titleValid = !('title' in data) || (data.title is string && data.title.size() <= 100);
+      let updatedValid = data.updatedAt == request.time;
+      
+      let descValid = !('description' in data) || (data.description is string && data.description.size() <= 500);
+      let timeValid = !('time' in data) || (data.time is string && data.time.size() <= 50);
+      let costValid = !('cost' in data) || (data.cost is number);
+
+      return userValid && titleValid && updatedValid && descValid && timeValid && costValid;
+    }
+
+    // SavedDestination
+    function isValidDestination(data, userId) {
+      let requiredKeys = ['userId', 'name', 'createdAt', 'updatedAt'];
+      let hasRequired = data.keys().hasAll(requiredKeys);
+      let isValidSize = data.keys().size() >= 4 && data.keys().size() <= 6;
+      
+      let userValid = data.userId == userId;
+      let nameValid = data.name is string && data.name.size() <= 200;
+      let createdValid = data.createdAt == request.time;
+      let updatedValid = data.updatedAt == request.time;
+      
+      let notesValid = !('notes' in data) || (data.notes is string && data.notes.size() <= 1000);
+      let imageValid = !('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500);
+
+      return hasRequired && isValidSize && userValid && nameValid && createdValid && updatedValid && notesValid && imageValid;
+    }
+
+    function isValidDestinationUpdate(data, userId) {
+      let userValid = !('userId' in data) || data.userId == userId;
+      let nameValid = !('name' in data) || (data.name is string && data.name.size() <= 200);
+      let updatedValid = data.updatedAt == request.time;
+      
+      let notesValid = !('notes' in data) || (data.notes is string && data.notes.size() <= 1000);
+      let imageValid = !('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500);
+
+      return userValid && nameValid && updatedValid && notesValid && imageValid;
+    }
+
+    // Preference
+    function isValidPreference(data, userId) {
+      let requiredKeys = ['updatedAt'];
+      let hasRequired = data.keys().hasAll(requiredKeys);
+      let isValidSize = data.keys().size() >= 1 && data.keys().size() <= 4;
+      
+      let updatedValid = data.updatedAt == request.time;
+      let currValid = !('currency' in data) || (data.currency is string && data.currency.size() <= 10);
+      let langValid = !('language' in data) || (data.language is string && data.language.size() <= 20);
+      let themeValid = !('theme' in data) || (data.theme in ["light", "dark", "system"]);
+
+      return hasRequired && isValidSize && updatedValid && currValid && langValid && themeValid;
+    }
+
+    function isValidPreferenceUpdate(data, userId) {
+      let updatedValid = data.updatedAt == request.time;
+      let currValid = !('currency' in data) || (data.currency is string && data.currency.size() <= 10);
+      let langValid = !('language' in data) || (data.language is string && data.language.size() <= 20);
+      let themeValid = !('theme' in data) || (data.theme in ["light", "dark", "system"]);
+
+      return updatedValid && currValid && langValid && themeValid;
+    }
+
+
+    // --- Paths ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      // Removed users list query - users should only get their own profile by ID
+      
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserUpdate(incoming(), existing()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+      );
+      
+      // No deletion of users via client SDK typically
+
+      match /trips/{tripId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(tripId);
+        allow list: if isOwner(userId) && isValidId(userId); // list query forces where userId
+        
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(tripId) && isValidTrip(incoming(), userId);
+        
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(tripId) 
+          && incoming().userId == existing().userId 
+          && incoming().createdAt == existing().createdAt
+          && isValidTripUpdate(incoming(), userId) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'destination', 'startDate', 'endDate', 'status', 'coverImage', 'updatedAt'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(tripId);
+
+        match /itineraries/{itineraryId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(tripId) && isValidId(itineraryId);
+          allow list: if isOwner(userId) && isValidId(userId) && isValidId(tripId);
+          
+          allow create: if isOwner(userId) && isValidId(userId) && isValidId(tripId) && isValidId(itineraryId)
+            && exists(/databases/$(database)/documents/users/$(userId)/trips/$(tripId))
+            && isValidItineraryItem(incoming(), userId);
+            
+          allow update: if isOwner(userId) && isValidId(userId) && isValidId(tripId) && isValidId(itineraryId)
+            && incoming().userId == existing().userId 
+            && incoming().createdAt == existing().createdAt
+            && isValidItineraryUpdate(incoming(), userId) && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'time', 'cost', 'updatedAt'])
+          );
+          allow delete: if isOwner(userId) && isValidId(userId) && isValidId(tripId) && isValidId(itineraryId);
+        }
+      }
+
+      match /destinations/{destinationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(destinationId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(destinationId) && isValidDestination(incoming(), userId);
+        
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(destinationId)
+          && incoming().userId == existing().userId 
+          && incoming().createdAt == existing().createdAt
+          && isValidDestinationUpdate(incoming(), userId) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'notes', 'imageUrl', 'updatedAt'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(destinationId);
+      }
+
+      match /preferences/{preferenceId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(preferenceId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(preferenceId) && isValidPreference(incoming(), userId);
+        
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(preferenceId)
+          && isValidPreferenceUpdate(incoming(), userId) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'language', 'theme', 'updatedAt'])
+        );
+      }
+    }
+  }
+}

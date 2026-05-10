@@ -1,0 +1,85 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function isOwner(userId) { return isSignedIn() && isVerified() && request.auth.uid == userId; }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { 
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    // Validation Helpers
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt', 'updatedAt'])
+        && data.keys().size() >= 3 && data.keys().size() <= 4
+        && (data.email is string && data.email.size() <= 200)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100));
+    }
+
+    function isValidUserUpdate(data, existingData) {
+      return (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.updatedAt == request.time
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100));
+    }
+
+    function isValidTrip(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'destination', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().size() >= 6 && data.keys().size() <= 9
+        && data.userId == userId
+        && (data.title is string && data.title.size() <= 100)
+        && (data.destination is string && data.destination.size() <= 200)
+        && (data.status in ["planning", "upcoming", "completed", "cancelled"])
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 100))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 100))
+        && (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500));
+    }
+
+    function isValidTripUpdate(data, userId) {
+      return (!('userId' in data) || data.userId == userId)
+        && (!('title' in data) || (data.title is string && data.title.size() <= 100))
+        && (!('destination' in data) || (data.destination is string && data.destination.size() <= 200))
+        && (!('status' in data) || (data.status in ["planning", "upcoming", "completed", "cancelled"]))
+        && data.updatedAt == request.time
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 100))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 100))
+        && (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500));
+    }
+
+    // Paths
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserUpdate(incoming(), existing()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+      );
+
+      match /trips/{tripId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(tripId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == userId;
+        
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(tripId) && isValidTrip(incoming(), userId);
+        
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(tripId) 
+          && incoming().userId == existing().userId 
+          && incoming().createdAt == existing().createdAt
+          && isValidTripUpdate(incoming(), userId) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'destination', 'startDate', 'endDate', 'status', 'coverImage', 'updatedAt'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(tripId);
+      }
+    }
+  }
+}
+
